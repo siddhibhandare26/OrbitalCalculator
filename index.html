@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASTRODYNAMICS // Orbital Mechanics Solver</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 24px 16px 48px;
+            background-color: #03050a;
+            color: #e6edf3;
+            font-family: 'Inter', -apple-system, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated Starfield & Galaxy Canvas Background */
+        #spaceBg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .wrapper {
+            max-width: 1180px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .badge {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 5px 14px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2.2rem;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #60a5fa, #c084fc, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            font-size: 0.92rem;
+            margin-top: 8px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: rgba(11, 16, 28, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+        }
+
+        .card h3 {
+            margin: 0 0 14px;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        label {
+            display: block;
+            margin-top: 11px;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 9px 11px;
+            margin-top: 5px;
+            background: rgba(6, 9, 17, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #f8fafc;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #38bdf8;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            width: 100%;
+            margin-top: 18px;
+            padding: 12px;
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            font-size: 0.92rem;
+            transition: transform 0.15s, opacity 0.2s;
+        }
+
+        .btn-primary:hover { opacity: 0.92; transform: translateY(-1px); }
+
+        .btn-secondary {
+            background: rgba(56, 189, 248, 0.12);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-family: 'JetBrains Mono', monospace;
+            cursor: pointer;
+        }
+
+        .btn-secondary:hover { background: rgba(56, 189, 248, 0.22); }
+
+        .body-banner {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: rgba(6, 9, 17, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            color: #94a3b8;
+        }
+
+        .body-banner span b { color: #f8fafc; }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        @media (min-width: 1100px) {
+            .data-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+
+        .stat {
+            background: rgba(6, 9, 17, 0.75);
+            padding: 13px;
+            border-radius: 9px;
+            border-left: 3px solid #38bdf8;
+            border-top: 1px solid rgba(148, 163, 184, 0.1);
+            border-right: 1px solid rgba(148, 163, 184, 0.1);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        }
+
+        .stat.highlight { border-left-color: #c084fc; }
+        .stat.prop { border-left-color: #10b981; }
+
+        .stat-label {
+            font-size: 0.68rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.08rem;
+            font-weight: 700;
+            margin-top: 5px;
+            color: #f8fafc;
+        }
+
+        #orbitCanvas {
+            width: 100%;
+            height: 250px;
+            background: rgba(3, 5, 10, 0.85);
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            margin-top: 16px;
+            display: block;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 0.76rem;
+            color: #64748b;
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="spaceBg"></canvas>
+
+<div class="wrapper">
+    <header>
+        <h1>ASTRODYNAMICS SOLVER</h1>
+        <div class="subtitle">Keplerian Orbital Mechanics, J2 Precession, Hohmann Transfer &amp; Propulsion Console</div>
+    </header>
+
+    <div class="grid">
+        <!-- Left Panel: Controls & Live Visualizer -->
+        <div class="card">
+            <h3>Mission Parameters</h3>
+
+            <label for="body">Central Celestial Body</label>
+            <select id="body">
+                {% for b in bodies %}
+                <option value="{{ b }}" {% if b == 'Earth' %}selected{% endif %}>{{ b }}</option>
+                {% endfor %}
+            </select>
+
+            <div class="input-row">
+                <div>
+                    <label for="perigee">Periapsis Alt (km)</label>
+                    <input type="number" id="perigee" value="400" min="0">
+                </div>
+                <div>
+                    <label for="apogee">Apoapsis Alt (km)</label>
+                    <input type="number" id="apogee" value="420" min="0">
+                </div>
+            </div>
+
+            <div class="input-row">
+                <div>
+                    <label for="target_alt">Hohmann Target (km)</label>
+                    <input type="number" id="target_alt" value="35786" min="0">
+                </div>
+                <div>
+                    <label for="inclination">Inclination (deg)</label>
+                    <input type="number" id="inclination" value="51.6" step="0.1">
+                </div>
+            </div>
+
+            <div class="input-row">
+                <div>
+                    <label for="isp">Propulsion Isp (s)</label>
+                    <input type="number" id="isp" value="320" min="1">
+                </div>
+                <div>
+                    <label for="dry_mass">Dry Mass (kg)</label>
+                    <input type="number" id="dry_mass" value="1000" min="1">
+                </div>
+            </div>
+
+            <button class="btn-primary" onclick="runCalculation()">COMPUTE TELEMETRY</button>
+
+            <canvas id="orbitCanvas" width="340" height="250"></canvas>
+        </div>
+
+        <!-- Right Panel: Telemetry Output -->
+        <div class="card">
+            <h3>
+                <span>Orbital Telemetry Output</span>
+                <button class="btn-secondary" onclick="exportCSV()">EXPORT CSV</button>
+            </h3>
+
+            <div class="body-banner" id="bodyBanner">
+                <span>Body: <b id="b_name">Earth</b></span>
+                <span>Type: <b id="b_type">Terrestrial Planet</b></span>
+                <span>&mu;: <b id="b_mu">3.9860e+14</b> m&sup3;/s&sup2;</span>
+                <span>R<sub>eq</sub>: <b id="b_rad">6378.1</b> km</span>
+                <span>g: <b id="b_g">9.81</b> m/s&sup2;</span>
+            </div>
+
+            <div class="data-grid">
+                <div class="stat"><div class="stat-label">Semi-Major Axis (a)</div><div class="stat-value" id="semi_major">--</div></div>
+                <div class="stat"><div class="stat-label">Eccentricity (e)</div><div class="stat-value" id="eccentricity">--</div></div>
+                <div class="stat"><div class="stat-label">Orbital Period (T)</div><div class="stat-value" id="period">--</div></div>
+                <div class="stat"><div class="stat-label">Velocity at Periapsis</div><div class="stat-value" id="v_perigee">--</div></div>
+                <div class="stat"><div class="stat-label">Velocity at Apoapsis</div><div class="stat-value" id="v_apogee">--</div></div>
+                <div class="stat"><div class="stat-label">Escape Velocity (Peri)</div><div class="stat-value" id="v_escape">--</div></div>
+                <div class="stat"><div class="stat-label">Specific Energy (&epsilon;)</div><div class="stat-value" id="energy">--</div></div>
+                <div class="stat"><div class="stat-label">Angular Momentum (h)</div><div class="stat-value" id="h_spec">--</div></div>
+                <div class="stat"><div class="stat-label">J2 Nodal Precession</div><div class="stat-value" id="nodal_prec">--</div></div>
+                <div class="stat highlight"><div class="stat-label">Hohmann &Delta;v&#8321; (Injection)</div><div class="stat-value" id="dv1">--</div></div>
+                <div class="stat highlight"><div class="stat-label">Hohmann &Delta;v&#8322; (Circularize)</div><div class="stat-value" id="dv2">--</div></div>
+                <div class="stat highlight"><div class="stat-label">Total Transfer &Delta;v</div><div class="stat-value" id="total_dv">--</div></div>
+                <div class="stat highlight"><div class="stat-label">Transfer Time (TOF)</div><div class="stat-value" id="tof_hr">--</div></div>
+                <div class="stat prop"><div class="stat-label">Required Propellant</div><div class="stat-value" id="propellant">--</div></div>
+                <div class="stat prop"><div class="stat-label">Total Wet Mass (m&#8320;)</div><div class="stat-value" id="wet_mass">--</div></div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+<script>
+    // --- 1. Animated Deep Space & Galaxy Background ---
+    const bgCanvas = document.getElementById("spaceBg");
+    const bgCtx = bgCanvas.getContext("2d");
+    let stars = [];
+
+    function resizeBg() {
+        bgCanvas.width = window.innerWidth;
+        bgCanvas.height = window.innerHeight;
+        stars = Array.from({ length: 180 }, () => ({
+            x: Math.random() * bgCanvas.width,
+            y: Math.random() * bgCanvas.height,
+            r: Math.random() * 1.6 + 0.3,
+            alpha: Math.random(),
+            speed: Math.random() * 0.015 + 0.004
+        }));
+    }
+    window.addEventListener("resize", resizeBg);
+    resizeBg();
+
+    function drawBackground() {
+        bgCtx.fillStyle = "#03050a";
+        bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+        // Soft Nebula / Galaxy Glows
+        const g1 = bgCtx.createRadialGradient(
+            bgCanvas.width * 0.18, bgCanvas.height * 0.22, 10,
+            bgCanvas.width * 0.18, bgCanvas.height * 0.22, bgCanvas.width * 0.45
+        );
+        g1.addColorStop(0, "rgba(79, 70, 229, 0.20)");
+        g1.addColorStop(0.5, "rgba(30, 58, 138, 0.08)");
+        g1.addColorStop(1, "transparent");
+        bgCtx.fillStyle = g1;
+        bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+        const g2 = bgCtx.createRadialGradient(
+            bgCanvas.width * 0.82, bgCanvas.height * 0.78, 10,
+            bgCanvas.width * 0.82, bgCanvas.height * 0.78, bgCanvas.width * 0.42
+        );
+        g2.addColorStop(0, "rgba(192, 132, 252, 0.16)");
+        g2.addColorStop(0.5, "rgba(14, 165, 233, 0.06)");
+        g2.addColorStop(1, "transparent");
+        bgCtx.fillStyle = g2;
+        bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+        // Twinkling Stars
+        for (const s of stars) {
+            s.alpha += s.speed;
+            const opacity = 0.25 + Math.abs(Math.sin(s.alpha)) * 0.75;
+            bgCtx.beginPath();
+            bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            bgCtx.fillStyle = `rgba(226, 232, 240, ${opacity})`;
+            bgCtx.fill();
+        }
+        requestAnimationFrame(drawBackground);
+    }
+    drawBackground();
+
+    // --- 2. Orbital Telemetry & Live Animated Orbit Visualizer ---
+    let latestData = null;
+    let angle = 0;
+    let animId = null;
+
+    async function runCalculation() {
+        const payload = {
+            body: document.getElementById("body").value,
+            perigee: document.getElementById("perigee").value,
+            apogee: document.getElementById("apogee").value,
+            target_alt: document.getElementById("target_alt").value,
+            inclination: document.getElementById("inclination").value,
+            isp: document.getElementById("isp").value,
+            dry_mass: document.getElementById("dry_mass").value
+        };
+
+        const res = await fetch("/calculate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        latestData = data;
+
+        document.getElementById("b_name").innerText = data.body;
+        document.getElementById("b_type").innerText = data.body_type;
+        document.getElementById("b_mu").innerText = data.body_mu_sci;
+        document.getElementById("b_rad").innerText = data.body_radius_km;
+        document.getElementById("b_g").innerText = data.body_g;
+
+        document.getElementById("semi_major").innerText = `${data.semi_major_km} km`;
+        document.getElementById("eccentricity").innerText = data.eccentricity;
+        document.getElementById("period").innerText = `${data.period_min} min (${data.period_hr} hr)`;
+        document.getElementById("v_perigee").innerText = `${data.v_perigee_kms} km/s`;
+        document.getElementById("v_apogee").innerText = `${data.v_apogee_kms} km/s`;
+        document.getElementById("v_escape").innerText = `${data.v_escape_kms} km/s`;
+        document.getElementById("energy").innerText = `${data.energy_mj_kg} MJ/kg`;
+        document.getElementById("h_spec").innerText = `${data.h_spec} km²/s`;
+        document.getElementById("nodal_prec").innerText = `${data.nodal_prec_deg_day} °/day`;
+        document.getElementById("dv1").innerText = `${data.dv1_ms} m/s`;
+        document.getElementById("dv2").innerText = `${data.dv2_ms} m/s`;
+        document.getElementById("total_dv").innerText = `${data.total_dv_ms} m/s`;
+        document.getElementById("tof_hr").innerText = `${data.tof_hr} hr`;
+        document.getElementById("propellant").innerText = `${data.propellant_kg} kg`;
+        document.getElementById("wet_mass").innerText = `${data.wet_mass_kg} kg`;
+
+        if (!animId) animateOrbit();
+    }
+
+    function animateOrbit() {
+        const canvas = document.getElementById("orbitCanvas");
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (latestData) {
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const eVis = Math.min(latestData.eccentricity, 0.72);
+            const rx = 105;
+            const ry = rx * Math.sqrt(1 - eVis * eVis);
+            const focusOffset = rx * eVis;
+            const ellipseCenterX = cx - focusOffset;
+
+            // Subtle reference crosshair
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy);
+            ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height);
+            ctx.stroke();
+
+            // Orbit ellipse
+            ctx.beginPath();
+            ctx.ellipse(ellipseCenterX, cy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Central body with glow
+            const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 32);
+            glow.addColorStop(0, latestData.body_color);
+            glow.addColorStop(1, "transparent");
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+            ctx.fillStyle = latestData.body_color;
+            ctx.fill();
+
+            // Animated Spacecraft
+            angle += 0.025;
+            const sx = ellipseCenterX + rx * Math.cos(angle);
+            const sy = cy + ry * Math.sin(angle);
+            ctx.beginPath();
+            ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#38bdf8";
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Labels
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "10px 'JetBrains Mono', monospace";
+            ctx.fillText(latestData.body.toUpperCase(), cx + 18, cy - 12);
+        }
+
+        animId = requestAnimationFrame(animateOrbit);
+    }
+
+    function exportCSV() {
+        if (!latestData) return;
+        const rows = [
+            ["Parameter", "Value"],
+            ["Celestial Body", latestData.body],
+            ["Semi-Major Axis (km)", latestData.semi_major_km],
+            ["Eccentricity", latestData.eccentricity],
+            ["Orbital Period (min)", latestData.period_min],
+            ["Velocity at Periapsis (km/s)", latestData.v_perigee_kms],
+            ["Velocity at Apoapsis (km/s)", latestData.v_apogee_kms],
+            ["Escape Velocity (km/s)", latestData.v_escape_kms],
+            ["Specific Energy (MJ/kg)", latestData.energy_mj_kg],
+            ["Specific Angular Momentum (km^2/s)", latestData.h_spec],
+            ["J2 Nodal Precession (deg/day)", latestData.nodal_prec_deg_day],
+            ["Hohmann dv1 (m/s)", latestData.dv1_ms],
+            ["Hohmann dv2 (m/s)", latestData.dv2_ms],
+            ["Total dv (m/s)", latestData.total_dv_ms],
+            ["Transfer TOF (hr)", latestData.tof_hr],
+            ["Required Propellant (kg)", latestData.propellant_kg],
+            ["Total Wet Mass (kg)", latestData.wet_mass_kg]
+        ];
+        const csv = rows.map(r => r.join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `orbital_telemetry_${latestData.body.toLowerCase()}.csv`;
+        a.click();
+    }
+
+    window.onload = runCalculation;
+</script>
+</body>
+</html>
